@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx prisma:*)",
+      "Bash(node -e \"const bcrypt = require\\(''bcryptjs''\\); Promise.all\\([bcrypt.hash\\(''Profesor123!'', 12\\), bcrypt.hash\\(''Alumno123!'', 12\\)]\\).then\\(\\([h1,h2]\\) => { console.log\\(''PROFESOR_HASH:'' + h1\\); console.log\\(''ALUMNO_HASH:'' + h2\\); }\\)\")",
+      "Bash(node -e \":*)",
+      "Bash(find \"C:\\\\Users\\\\Joaquin Gomez PT\\\\Desktop\\\\Joaquin\\\\apps\\\\personal-trainee\\\\app\\\\\\(profesor\\)\" -type f)",
+      "Bash(node -e \"console.log\\(require\\(''''./node_modules/next-auth/package.json''''\\).version\\)\")",
+      "Bash(npx tsc:*)"
+    ]
+  }
+}

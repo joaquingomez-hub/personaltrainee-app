@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+// SQL Server no soporta enums en Prisma — se usan String con NVarChar.
+// Los valores válidos son idénticos a los CHECK constraints del DDL SQL.
+
+model Usuario {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @db.NVarChar(100)
+  email         String   @unique @db.NVarChar(255)
+  passwordHash  String   @db.NVarChar(255)
+  rolCuenta     String   @db.NVarChar(20)   // PROFESOR | ALUMNO
+  avatarUrl     String?  @db.NVarChar(500)
+  bio           String?  @db.NVarChar(500)
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @db.DateTime2
+  actualizadoEn DateTime @updatedAt @db.DateTime2
+
+  ejercicios           Ejercicio[]           @relation("ProfesorEjercicios")
+  rutinas              Rutina[]              @relation("ProfesorRutinas")
+  solicitudesEnviadas  ConexionSolicitud[]   @relation("Solicitante")
+  solicitudesRecibidas ConexionSolicitud[]   @relation("Receptor")
+  asignacionesAlumno   RutinaAsignacion[]   @relation("AlumnoAsignaciones")
+  asignacionesProfesor RutinaAsignacion[]   @relation("ProfesorAsignaciones")
+  sesiones             SesionEntrenamiento[]
+
+  @@map("Usuario")
+}
+
+model CategoriaEjercicio {
+  id         Int         @id @default(autoincrement())
+  nombre     String      @unique @db.NVarChar(80)
+  ejercicios Ejercicio[]
+
+  @@map("CategoriaEjercicio")
+}
+
+model Ejercicio {
+  id            Int      @id @default(autoincrement())
+  profesorId    Int
+  categoriaId   Int
+  nombre        String   @db.NVarChar(150)
+  descripcion   String?  @db.NVarChar(1000)
+  series        Int      @default(1)
+  repeticiones  Int?
+  duracionSeg   Int?
+  descansoSeg   Int      @default(60)
+  videoUrl      String?  @db.NVarChar(500)
+  activo        Boolean  @default(true)
+  creadoEn      DateTime @default(now()) @db.DateTime2
+  actualizadoEn DateTime @updatedAt @db.DateTime2
+
+  profesor         Usuario            @relation("ProfesorEjercicios", fields: [profesorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  categoria        CategoriaEjercicio @relation(fields: [categoriaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pasos            EjercicioPaso[]
+  rutinaEjercicios RutinaEjercicio[]
+
+  @@map("Ejercicio")
+}
+
+model EjercicioPaso {
+  id          Int    @id @default(autoincrement())
+  ejercicioId Int
+  orden       Int
+  descripcion String @db.NVarChar(500)
+
+  ejercicio Ejercicio @relation(fields: [ejercicioId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([ejercicioId, orden])
+  @@map("EjercicioPaso")
+}
+
+model Rutina {
+  id            Int      @id @default(autoincrement())
+  profesorId    Int
+  nombre        String   @db.NVarChar(150)
+  descripcion   String?  @db.NVarChar(1000)
+  estado        String   @default("BORRADOR") @db.NVarChar(20) // BORRADOR | ACTIVA | ARCHIVADA
+  creadoEn      DateTime @default(now()) @db.DateTime2
+  actualizadoEn DateTime @updatedAt @db.DateTime2
+
+  profesor     Usuario            @relation("ProfesorRutinas", fields: [profesorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  dias         RutinaDia[]
+  ejercicios   RutinaEjercicio[]
+  asignaciones RutinaAsignacion[]
+
+  @@map("Rutina")
+}
+
+model RutinaDia {
+  id       Int    @id @default(autoincrement())
+  rutinaId Int
+  dia      String @db.NVarChar(10) // LUNES | MARTES | MIERCOLES | JUEVES | VIERNES | SABADO | DOMINGO
+
+  rutina Rutina @relation(fields: [rutinaId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([rutinaId, dia])
+  @@map("RutinaDia")
+}
+
+model RutinaEjercicio {
+  id                   Int     @id @default(autoincrement())
+  rutinaId             Int
+  ejercicioId          Int
+  orden                Int
+  seriesOverride       Int?
+  repeticionesOverride Int?
+  duracionSegOverride  Int?
+  descansoSegOverride  Int?
+  notas                String? @db.NVarChar(500)
+
+  rutina           Rutina          @relation(fields: [rutinaId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  ejercicio        Ejercicio       @relation(fields: [ejercicioId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sesionEjercicios SesionEjercicio[]
+
+  @@unique([rutinaId, orden])
+  @@map("RutinaEjercicio")
+}
+
+model ConexionSolicitud {
+  id            Int      @id @default(autoincrement())
+  solicitanteId Int
+  receptorId    Int
+  estado        String   @default("PENDIENTE") @db.NVarChar(20) // PENDIENTE | ACEPTADA | RECHAZADA | BLOQUEADA
+  creadoEn      DateTime @default(now()) @db.DateTime2
+  actualizadoEn DateTime @updatedAt @db.DateTime2
+
+  solicitante Usuario @relation("Solicitante", fields: [solicitanteId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  receptor    Usuario @relation("Receptor", fields: [receptorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([solicitanteId, receptorId])
+  @@map("ConexionSolicitud")
+}
+
+model RutinaAsignacion {
+  id          Int       @id @default(autoincrement())
+  rutinaId    Int
+  alumnoId    Int
+  profesorId  Int
+  fechaInicio DateTime  @db.Date
+  fechaFin    DateTime? @db.Date
+  activa      Boolean   @default(true)
+  creadoEn    DateTime  @default(now()) @db.DateTime2
+
+  rutina   Rutina   @relation(fields: [rutinaId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  alumno   Usuario  @relation("AlumnoAsignaciones", fields: [alumnoId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  profesor Usuario  @relation("ProfesorAsignaciones", fields: [profesorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sesiones SesionEntrenamiento[]
+
+  @@map("RutinaAsignacion")
+}
+
+model SesionEntrenamiento {
+  id           Int       @id @default(autoincrement())
+  asignacionId Int
+  alumnoId     Int
+  fechaSesion  DateTime  @db.Date
+  estado       String    @default("EN_CURSO") @db.NVarChar(20) // EN_CURSO | COMPLETADA | ABANDONADA
+  iniciadaEn   DateTime  @default(now()) @db.DateTime2
+  finalizadaEn DateTime? @db.DateTime2
+
+  asignacion RutinaAsignacion @relation(fields: [asignacionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  alumno     Usuario          @relation(fields: [alumnoId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ejercicios SesionEjercicio[]
+
+  @@map("SesionEntrenamiento")
+}
+
+model SesionEjercicio {
+  id                Int       @id @default(autoincrement())
+  sesionId          Int
+  rutinaEjercicioId Int
+  estado            String    @default("PENDIENTE") @db.NVarChar(20) // PENDIENTE | EN_CURSO | COMPLETADO | SALTADO
+  seriesCompletadas Int       @default(0)
+  completadoEn      DateTime? @db.DateTime2
+  notas             String?   @db.NVarChar(500)
+
+  sesion          SesionEntrenamiento @relation(fields: [sesionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  rutinaEjercicio RutinaEjercicio     @relation(fields: [rutinaEjercicioId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([sesionId, rutinaEjercicioId])
+  @@map("SesionEjercicio")
+}
